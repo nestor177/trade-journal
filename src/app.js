@@ -156,7 +156,7 @@ function countUp(el, to, fmt) {
 }
 function setRules(rows) {
   const box = $('#rules'), sig = rows.map(r => r.k).join();
-  if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = rows.map(r => `<div class="rule" data-k="${r.k}">${IC[r.k]}<span class="lb"></span><div class="rv2"><span class="val"></span><div class="track"><div class="fill"></div></div></div><span class="pc"></span></div>`).join(''); }
+  if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = rows.map(r => `<div class="rule" data-k="${r.k}">${IC[r.k]}<span class="lb"></span><div class="rv2"><div class="rt"><span class="val"></span><span class="pc"></span></div><div class="track"><div class="fill"></div></div></div></div>`).join(''); }
   for (const r of rows) {
     const el = box.querySelector(`[data-k="${r.k}"]`); el.className = 'rule ' + r.cls;
     el.querySelector('.lb').textContent = r.label; el.querySelector('.val').textContent = r.val; el.querySelector('.pc').textContent = Math.round(r.used * 100) + '%';
@@ -529,7 +529,7 @@ function renderCal() {
       } else { const arr2 = arr; wk += sum(arr2, t => t.pnl); wn += arr2.length; }
       d.setDate(d.getDate() + 1);
     }
-    html += `<div class="cell wk wkc"><span class="d">${wn ? wn + ' сд.' : ''}</span><span class="p ${cls(wk)}">${wn ? money(wk) : ''}</span></div>`;
+    html += `<div class="cell wk wkc"><span class="d">${wn ? 'Итог' : ''}</span><span class="p ${cls(wk)}">${wn ? money(wk) : ''}</span><span class="c">${wn ? wn + ' сд.' : ''}</span></div>`;
   }
   $('#cal').innerHTML = html;
   renderDay();
@@ -941,8 +941,7 @@ $('#aAsk').onclick = askQ; $('#aQ').addEventListener('keydown', e => { if (e.key
 /* ============ motion & atmosphere ============ */
 const aiBusy = on => dispatchEvent(new CustomEvent('tj-ai', {detail: on}));
 if (reduceMotion) document.documentElement.classList.add('reduce');
-const revealIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
-if (!reduceMotion) $$('.rv').forEach(el => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('pre'); revealIO.observe(el); } });
+// sections are never hidden behind a scroll reveal: the journal is a tool, content must be there at once
 // subtle magnetic pull on secondary buttons (pointer devices only)
 if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion) {
   $$('.mag').forEach(b => {

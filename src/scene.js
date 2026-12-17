@@ -263,7 +263,8 @@ function placeBull() {
   if (r.width < 10 || r.bottom < -40 || r.top > H + 40) return false;
   // the drawn area: stage grown left under the text, up, down, and out to the window's right edge
   const narrow = r.width / r.height > 0 && W < 900;
-  const L = 0, R = W, T = r.top - r.height * (narrow ? .2 : .4), B = r.bottom + r.height * (narrow ? .5 : .9);
+  // on phones the haze and rays would end in a hard line over the text above the stage, so draw from the window top
+  const L = 0, R = W, T = narrow ? Math.min(0, r.top - r.height * .2) : r.top - r.height * .4, B = r.bottom + r.height * (narrow ? .5 : .9);
   bull.r = r; bull.e = {left: L, top: T, width: R - L, height: B - T}; bull.vis = true; bull.narrow = narrow;
   bull.p = clamp((H - r.top) / (H + r.height), 0, 1);
   return true;
