@@ -57,10 +57,12 @@ const rim = new THREE.DirectionalLight(0x5ff5e0, 2.4); rim.position.set(8, 2, -6
 scene.add(new THREE.AmbientLight(0x1b2a2c, .6));
 
 /* ---------- shared materials ---------- */
-// one material language with the hero bull: cast bronze, teal chrome inlays, dark gunmetal
-const glass = new THREE.MeshPhysicalMaterial({color: 0x4b3e33, metalness: 1, roughness: .28, clearcoat: .55, clearcoatRoughness: .16, envMapIntensity: 1.25});
-const glassSoft = new THREE.MeshPhysicalMaterial({color: 0x2f9c8f, metalness: 1, roughness: .22, clearcoat: .8, clearcoatRoughness: .08, envMapIntensity: 1.4, side: THREE.DoubleSide});
-const glassLit = new THREE.MeshPhysicalMaterial({color: 0x2a8a7e, metalness: 1, roughness: .14, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.5});
+// one material language with the hero bull: dark cast bronze and polished titanium. Turquoise is
+// never a body colour here: it arrives only as a reflection of the studio's teal strip, plus one
+// deliberate inlay (the shield's core, the «discipline» mark)
+const glass = new THREE.MeshPhysicalMaterial({color: 0x3b2f26, metalness: .94, roughness: .36, clearcoat: .3, clearcoatRoughness: .3, envMapIntensity: .95});          // dark bronze
+const glassSoft = new THREE.MeshPhysicalMaterial({color: 0x687074, metalness: 1, roughness: .27, clearcoat: .45, clearcoatRoughness: .18, envMapIntensity: .8, side: THREE.DoubleSide}); // polished titanium
+const glassLit = new THREE.MeshPhysicalMaterial({color: 0x1d6a62, metalness: 1, roughness: .16, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.3});         // the one teal inlay
 const metal = new THREE.MeshStandardMaterial({color: 0x2a2f32, metalness: 1, roughness: .3, envMapIntensity: 1.2});
 const metalSmooth = metal.clone(); metalSmooth.flatShading = false; metalSmooth.roughness = .18;
 const glowMat = hex => new THREE.MeshBasicMaterial({color: hex, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false});
@@ -117,12 +119,7 @@ function makePrisms() {
   });
   const r1 = new THREE.Mesh(new THREE.TorusGeometry(2.6, .09, 16, 140), glassSoft); r1.rotation.set(1.25, 0, .2); g.add(r1);
   const r2 = new THREE.Mesh(new THREE.TorusGeometry(3.1, .03, 8, 140), metalSmooth); r2.rotation.set(1.15, .35, .25); g.add(r2);
-  const cubes = [];
-  [[-2.6, 1.6, .4, .5], [2.5, 2.1, -.3, .38], [2.9, -.9, .6, .3]].forEach(([x, y, z, s]) => {
-    const c = new THREE.Group(); c.position.set(x, y, z);
-    c.add(new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 4, s * .14), glassSoft));
-    g.add(c); cubes.push(c);
-  });
+  const cubes = []; // the floating decorative cubes are gone: every object here stands for something
   g.userData = {r1, r2, cubes, bars}; return g;
 }
 
@@ -137,7 +134,7 @@ function makeAI() {
   const P = weak ? 300 : 700, pp = new Float32Array(P * 3);
   for (let i = 0; i < P; i++) { const r = 1.4 + Math.random() * 2.6, u = Math.random() * 6.28, v = Math.acos(2 * Math.random() - 1); pp.set([r * Math.sin(v) * Math.cos(u), r * Math.cos(v) * .7, r * Math.sin(v) * Math.sin(u)], i * 3); }
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-  const pts = new THREE.Points(pg, new THREE.PointsMaterial({color: 0x7ff7e6, size: .035, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false})); g.add(pts);
+  const pts = new THREE.Points(pg, new THREE.PointsMaterial({color: 0x9fd9d0, size: .032, transparent: true, opacity: .42, blending: THREE.AdditiveBlending, depthWrite: false})); g.add(pts);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, .025, 8, 160), metalSmooth); ring.rotation.x = 1.3; g.add(ring);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
   const update = (t, busy) => {
@@ -361,6 +358,7 @@ function adapt(dt) {
 let idle = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (root.dataset.mode && root.dataset.mode !== 'cinematic') { renderer.clear(); running = false; kick = false; return; }
   size();
   const anyObj = place(), anyBull = placeBull(), any = anyObj || anyBull;
   if (any) {

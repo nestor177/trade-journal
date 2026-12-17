@@ -1054,6 +1054,9 @@ $('#addBig').onclick = () => openForm();
 let sceneAsked = false;
 function loadScene() {
   if (sceneAsked) return; sceneAsked = true;
+  // low power or data saver: a still of the bull instead of WebGL (a few dozen KB instead of ~3 MB)
+  const c = navigator.connection, lowPower = c?.saveData || /(^|-)2g$/.test(c?.effectiveType || '') || (navigator.deviceMemory && navigator.deviceMemory <= 2) || matchMedia('(prefers-reduced-data: reduce)').matches;
+  if (lowPower) { document.documentElement.classList.add('lowpower', 'no3d'); return; }
   const go = () => import('./scene.js').catch(e => { console.warn('3D недоступно', e); document.documentElement.classList.add('no3d'); });
   'requestIdleCallback' in window ? requestIdleCallback(go, {timeout: 1200}) : setTimeout(go, 300);
 }

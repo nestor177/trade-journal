@@ -644,3 +644,10 @@ html:not([data-mode=cinematic]) .scene{padding-top:56px}
 [data-hero=compact] .rulesbox h3{grid-column:1/-1}
 [data-hero=compact] .rulesbox .addbig{margin:0}
 @media(max-width:900px){[data-hero=compact] .rulesbox{grid-template-columns:minmax(0,1fr)}[data-hero=compact] .rulesbox .addbig{margin-top:14px}}
+
+/* ============ phase 5: still bull when there is no WebGL or the device asks to save power/data ============ */
+:root{--bull-poster:url(/brand/bull-poster-dark.webp)}
+:root[data-theme=light]{--bull-poster:url(/brand/bull-poster-light.webp)}
+.no3d .stage-bull,.stage-bull.fallback{background:var(--bull-poster) 58% 62%/auto 104% no-repeat;-webkit-mask:radial-gradient(farthest-side at 55% 50%,#000 74%,transparent);mask:radial-gradient(farthest-side at 55% 50%,#000 74%,transparent)}
+.no3d .stage-bull::before,.stage-bull.fallback::before{display:none}
+@media(max-width:900px){.no3d .stage-bull,.stage-bull.fallback{background-size:auto 100%}}
