@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.backup.json
+journal-backup-*.json
+trades-*.csv
+.impeccable/
+.playwright-mcp/
+.taste-skill/
+/assets/
+/assets-src/
+/app.js
+/app.css
+/scene.js
+.DS_Store
+/PRODUCT.md
