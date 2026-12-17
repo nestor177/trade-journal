@@ -1,6 +1,7 @@
 import {num, sum, money, rf, pct, parseD, ymd, minsOf, BUCKETS, plural, calc, simulate, stats, group, bucketOf, parseCsv, normDate, normTime, pnum} from './core.js';
 import {localDB, shotStore, blobToDataUrl, dataUrlToBlob, ai, aiConfigured} from './store.js';
 import {initPWA} from './pwa.js';
+import {initLayout, currentMode} from './layout-ui.js';
 import {makeBackup, parseBackup, compareBackup, restorePlan, reminderDue, backupName, BackupError} from './backup.js';
 /* ============ helpers ============ */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -1050,7 +1051,9 @@ $('#themeBtn').onclick = () => {
   drawEq();
 };
 $('#addBig').onclick = () => openForm();
+let sceneAsked = false;
 function loadScene() {
+  if (sceneAsked) return; sceneAsked = true;
   const go = () => import('./scene.js').catch(e => { console.warn('3D недоступно', e); document.documentElement.classList.add('no3d'); });
   'requestIdleCallback' in window ? requestIdleCallback(go, {timeout: 1200}) : setTimeout(go, 300);
 }
@@ -1096,5 +1099,6 @@ function tickClock() {
 setInterval(tickClock, 1000);
 setInterval(() => { if (view === 'today' && $('#sheet').hidden) renderToday(); renderHeader(); }, 60000);
 boot();
-loadScene();
+initLayout({toast, onMode: m => { if (m === 'cinematic') loadScene(); }});
+if (currentMode() === 'cinematic') loadScene();
 initPWA({toast, beforeReload: async () => { flushPlan(); flushDay(); clearTimeout(prefTimer); await prefChain; }});

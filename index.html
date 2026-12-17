@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Дневник">
-<script>try{const t=localStorage.getItem('tj-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<script>try{const d=document.documentElement,t=localStorage.getItem('tj-theme');if(t)d.dataset.theme=t;const l=JSON.parse(localStorage.getItem('tj-layout-v1')||'null'),m=l&&l.mode||'cinematic';d.dataset.mode=m;d.dataset.hero=l&&l.layouts&&l.layouts[m]&&l.layouts[m].hero||(m==='cinematic'?'full':'compact')}catch{}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
@@ -84,7 +84,7 @@
       <div class="stage stage-bull" data-3d="bull" aria-hidden="true"></div>
     </div>
 
-    <section class="scene perf">
+    <section class="scene perf" data-w="perf">
       <div class="shead">
         <div class="rv">
           <h2 class="display">Результат</h2>
@@ -104,7 +104,7 @@
       <div class="card kpis rv" id="kpis"></div>
     </section>
 
-    <section class="scene disc">
+    <section class="scene disc" data-w="disc">
       <div class="shead rev">
         <div class="stage" data-3d="shield"></div>
         <div class="rv">
@@ -130,14 +130,14 @@
             <p id="calcOut" class="calcout">Введи вход и стоп — посчитаю размер позиции по твоему риску.</p>
           </div>
         </div>
-        <div class="card rv" style="--d:120ms">
+        <div class="card rv" style="--d:120ms" data-w="ins">
           <h3>Что говорят твои цифры</h3>
           <ul id="insights" class="insights"></ul>
         </div>
       </div>
     </section>
 
-    <section class="scene jt">
+    <section class="scene jt" data-w="jt">
       <div class="card rv">
         <div class="cardh"><h3>Журнал за сегодня</h3><span class="sub" id="jtSum"></span><span class="grow"></span><a class="btn mag" href="#journal">Открыть журнал →</a></div>
         <div class="thead"><span>Время</span><span>Тикер</span><span>Напр.</span><span>Сетап и заметки</span><span></span><span>R</span><span>P&amp;L</span></div>
@@ -145,7 +145,7 @@
       </div>
     </section>
 
-    <section class="scene an">
+    <section class="scene an" data-w="an">
       <div class="angrid">
         <div class="stage stage-prisms" data-3d="prisms"></div>
         <div class="card rv">
@@ -158,6 +158,7 @@
         </div>
       </div>
     </section>
+    <div class="layoutbar"><span class="sub">Экран: <b id="modeName">Кинематографичный</b></span><button id="layoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="7" rx="1.5"/></svg>Настроить экран</button></div>
     <p class="foot">Дневник хранится только в этом браузере и никуда не отправляется. Резервная копия — в настройках.</p>
   </section>
 
@@ -246,6 +247,12 @@
       <label class="full">Мои типичные ошибки (по одной в строке)<textarea id="p-mistakes" rows="6"></textarea></label>
       <label class="full">Чек-лист перед входом (по пункту в строке, * в начале — обязательный)<textarea id="p-check" rows="7"></textarea></label>
       <p class="sub" id="pSaved" style="margin-top:8px"></p>
+    </div>
+    <div class="card pcard" id="viewCard">
+      <h2>Вид</h2>
+      <p class="hint" style="margin:0 0 14px">Режим меняет только оформление. Расчёты, сделки и статистика остаются теми же.</p>
+      <fieldset class="modes"><legend class="vh">Режим экрана</legend><label class="modecard"><input type="radio" name="mode2" value="cinematic"><span><b>Кинематографичный</b><span class="sub">3D-бык, крупные сцены. Как было.</span></span></label><label class="modecard"><input type="radio" name="mode2" value="professional"><span><b>Профессиональный</b><span class="sub">Плотно и без 3D: журнал первым.</span></span></label><label class="modecard"><input type="radio" name="mode2" value="focus"><span><b>Фокус</b><span class="sub">Правила, план, чек-лист и журнал дня.</span></span></label></fieldset>
+      <div class="btns"><button id="layoutBtn2">Настроить экран «Сегодня»</button></div>
     </div>
     <div class="card pcard" id="appCard">
       <h2>Приложение</h2>
@@ -352,6 +359,15 @@
 </div>
 
 <div id="lightbox" class="lightbox" hidden><img alt="Скриншот сделки"></div>
+<dialog id="layoutDlg" class="dlg" aria-labelledby="layoutT">
+  <div class="dlghead"><h2 id="layoutT">Экран «Сегодня»</h2><button type="button" class="icon" id="layoutX" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <fieldset class="modes"><legend>Режим</legend><label class="modecard"><input type="radio" name="mode" value="cinematic"><span><b>Кинематографичный</b><span class="sub">3D-бык, крупные сцены. Как было.</span></span></label><label class="modecard"><input type="radio" name="mode" value="professional"><span><b>Профессиональный</b><span class="sub">Плотно и без 3D: журнал первым.</span></span></label><label class="modecard"><input type="radio" name="mode" value="focus"><span><b>Фокус</b><span class="sub">Правила, план, чек-лист и журнал дня.</span></span></label></fieldset>
+  <h3 class="dlgsub">Блоки</h3>
+  <p class="sub">Перетащи за ручку или двигай стрелками. Цифры от этого не меняются.</p>
+  <ol class="wlist" id="wList"></ol>
+  <label class="toggle"><input type="checkbox" id="heroBig"><span id="heroBigLbl">Большая шапка</span></label>
+  <div class="btns dlgfoot"><button type="button" id="layoutReset">Вернуть настройки режима</button><button type="button" class="primary" id="layoutDone">Готово</button></div>
+</dialog>
 <div class="updbar" id="updBar" role="status" hidden><span>Готова новая версия дневника.</span><button class="primary" id="updNow">Обновить</button><button id="updLater">Позже</button></div>
 <div id="toast" class="toast" hidden></div>
 <div class="grain" aria-hidden="true"></div>
