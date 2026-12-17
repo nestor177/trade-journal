@@ -306,7 +306,7 @@ function renderBull() {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
 }
 // HDRI studio for every reflective surface; the procedural softbox stays until it arrives
-// the studio HDRI ships base64-encoded in a .txt file (the host serves no .hdr), decoded here losslessly
+// 512x256 RGBE (tools/hdr-downscale.mjs): after PMREM prefiltering it looks the same as 1024x512 at a quarter of the bytes
 async function loadHDRI() {
   try {
     const tex = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(BASE + 'env/studio.hdr');
