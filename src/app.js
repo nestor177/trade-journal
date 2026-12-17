@@ -1,6 +1,7 @@
 import {num, sum, money, rf, pct, parseD, ymd, minsOf, BUCKETS, plural, calc, simulate, stats, group, bucketOf, parseCsv, normDate, normTime, pnum} from './core.js';
 import {localDB, shotStore, blobToDataUrl, dataUrlToBlob, ai, aiConfigured} from './store.js';
 import {initPWA} from './pwa.js';
+import {makeBackup, parseBackup, compareBackup, restorePlan, reminderDue, backupName, BackupError} from './backup.js';
 /* ============ helpers ============ */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -119,7 +120,7 @@ function render() {
   if (view === 'journal') renderJournal();
   if (view === 'stats') renderStats();
   if (view === 'calendar') renderCal();
-  if (view === 'prefs') renderPrefs();
+  if (view === 'prefs') renderPrefs(); else renderBackup();
 }
 function todayTrades() { const d = nyNow().date; return T.filter(t => t.date === d); }
 
@@ -741,6 +742,7 @@ function renderPrefs() {
   const demo = raw.filter(t => t.demo).length;
   $('#demoDel').disabled = !demo; $('#demoMsg').textContent = demo ? `Сейчас демо-сделок: ${demo}` : '';
   $('#expCsv').disabled = $('#expJson').disabled = $('#copyCsv').disabled = !T.length;
+  renderBackup();
 }
 let prefTimer, prefChain = Promise.resolve();
 function prefsChanged() {
@@ -766,25 +768,114 @@ async function saveFile(name, text, type) {
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); } catch { toast('Скачивание недоступно — используй «Копировать CSV».'); }
 }
 $('#expCsv').onclick = () => saveFile(`trades-${nyNow().date}.csv`, toCsv(), 'text/csv');
-$('#expJson').onclick = async () => {
+/* backup: a timestamped, versioned file; the date of the last one drives the reminder */
+const BK = {last: () => +localStorage.getItem('tj-last-backup') || 0, every: () => { const v = localStorage.getItem('tj-backup-every'); return v == null ? 7 : +v; }};
+function ago(ts) { const d = Math.floor((Date.now() - ts) / 864e5); return d <= 0 ? 'сегодня' : d === 1 ? 'вчера' : `${d} ${plural(d, 'день', 'дня', 'дней')} назад`; }
+function renderBackup() {
+  const last = BK.last();
+  $('#bkLast').textContent = last ? `Последняя копия: ${ago(last)}, ${new Date(last).toLocaleString('ru-RU', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'})}.` : 'Копию на этом устройстве ещё не делали.';
+  $('#bkEvery').value = String(BK.every());
+  const rp = localStorage.getItem('tj-restore-point-meta'); $('#bkUndo').hidden = !rp;
+  if (rp && $('#bkUndo').dataset.sure !== '1') { try { const m = JSON.parse(rp); $('#bkUndo').textContent = `Отменить восстановление от ${new Date(m.at).toLocaleString('ru-RU', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}`; } catch {} }
+  const due = loaded && reminderDue({trades: raw.filter(t => !t.demo).length, lastBackup: last, every: BK.every(), snoozeUntil: +localStorage.getItem('tj-backup-snooze') || 0});
+  const b = $('#bkRemind'); b.hidden = !due || view !== 'today';
+  if (due) b.querySelector('span').textContent = last ? `Последняя резервная копия — ${ago(last)}. Сделки хранятся только в этом браузере.` : 'Резервной копии ещё нет, а сделки хранятся только в этом браузере.';
+}
+async function downloadBackup() {
   const withShots = $('#expShots').checked, shots = {};
   if (withShots) for (const id of new Set(raw.flatMap(t => t.shots || []))) { const b = await shotStore.get(id).catch(() => null); if (b) shots[id] = await blobToDataUrl(b); }
-  await saveFile(`journal-backup-${nyNow().date}.json`, JSON.stringify({v: withShots ? 2 : 1, settings: S, trades: raw, days, ...(withShots ? {shots} : {})}, null, 1), 'application/json');
-  $('#bkMsg').textContent = `Копия сохранена: ${raw.length} ${plural(raw.length, 'сделка', 'сделки', 'сделок')}${withShots ? `, скриншотов: ${Object.keys(shots).length}` : ''}.`;
-};
+  const file = makeBackup({settings: S, trades: raw, days, shots: withShots ? shots : null});
+  await saveFile(backupName(), JSON.stringify(file, null, 1), 'application/json');
+  localStorage.setItem('tj-last-backup', String(Date.now())); localStorage.removeItem('tj-backup-snooze');
+  $('#bkMsg').textContent = `Копия сохранена: ${raw.length} ${plural(raw.length, 'сделка', 'сделки', 'сделок')}, дней: ${Object.keys(days).length}${withShots ? `, скриншотов: ${Object.keys(shots).length}` : ''}.`;
+  renderBackup();
+}
+$('#expJson').onclick = downloadBackup;
+$('#bkRemindGo').onclick = downloadBackup;
+$('#bkRemindLater').onclick = () => { localStorage.setItem('tj-backup-snooze', String(Date.now() + 3 * 864e5)); renderBackup(); };
+$('#bkEvery').onchange = e => { localStorage.setItem('tj-backup-every', e.target.value); localStorage.removeItem('tj-backup-snooze'); renderBackup(); };
 $('#copyCsv').onclick = async () => { try { await navigator.clipboard.writeText(toCsv()); toast('CSV скопирован'); } catch { toast('Браузер не дал скопировать'); } };
+/* restore: read and check the file, show what it would change, write only what was confirmed */
+let bkPending = null;
+const tradeLine = t => `${esc(t.date)} ${esc(t.time || '')} · ${esc(t.ticker || '—')} · ${money(calc(t).pnl)}`;
+const bkOpts = () => ({overwrite: !!$('#bkOver')?.checked, dups: !!$('#bkDups')?.checked, settings: !!$('#bkSet')?.checked});
 $('#impJson').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const box = $('#bkPreview'); bkPending = null;
   try {
-    const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.trades)) throw new Error('not a backup'); const list = d.trades;
-    const have = new Set(raw.map(t => t.id)); const todo = list.filter(t => t && t.id && !have.has(t.id));
-    await writeMany(todo.map(({id, ...b}) => [id, b]), `Восстанавливаю`);
-    let ns = 0; if (d.shots && typeof d.shots === 'object') for (const [id, u] of Object.entries(d.shots)) { if (!shotStore.has(id) && typeof u === 'string' && u.startsWith('data:image/')) { await shotStore.put(await dataUrlToBlob(u), id); ns++; } }
-    let nd = 0; if (d.days && typeof d.days === 'object') for (const [k, v] of Object.entries(d.days)) { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && typeof v === 'object' && !days[k]) { await daysCol.doc(k).set(v); nd++; } }
-    $('#bkMsg').textContent = `Восстановлено сделок: ${todo.length}, дней: ${nd}, скриншотов: ${ns}.`;
-    toast(`Восстановлено сделок: ${todo.length}, дней: ${nd}${list.length - todo.length ? `, пропущено дублей: ${list.length - todo.length}` : ''}`);
-  } catch (x) { console.error(x); toast('Это не похоже на резервную копию дневника'); $('#bkMsg').innerHTML = '<span class="loss">Файл не прочитан: это не резервная копия дневника. Данные не изменены.</span>'; }
+    if (f.size > 200 * 1024 * 1024) throw new BackupError('Файл больше 200 МБ: это не похоже на копию дневника.');
+    const b = parseBackup(await f.text());
+    const cmp = compareBackup(b, {trades: raw, days, settings: S, shotIds: new Set(Object.keys(shotStore.urls))});
+    bkPending = {b, cmp, name: f.name};
+    const n = (k, one, few, many) => `${k} ${plural(k, one, few, many)}`;
+    const list = (arr, fmt) => arr.length ? `<ul class="bklist">${arr.slice(0, 5).map(fmt).join('')}${arr.length > 5 ? `<li class="sub">и ещё ${arr.length - 5}</li>` : ''}</ul>` : '';
+    box.innerHTML = `<div class="bkhead"><b>${esc(f.name)}</b><span class="sub">${b.createdAt ? 'создана ' + esc(new Date(b.createdAt).toLocaleString('ru-RU')) : 'дата создания не указана'} · формат ${b.legacy ? 'старый (' + esc(b.schema) + ')' : esc(b.schema)}</span></div>
+      <div class="bkgrid">
+        <div><span>Новые сделки</span><b>${cmp.fresh.length}</b><em>будут добавлены</em></div>
+        <div><span>Уже есть</span><b>${cmp.same.length}</b><em>совпадают, пропущу</em></div>
+        <div class="${cmp.conflicts.length ? 'warn' : ''}"><span>Отличаются</span><b>${cmp.conflicts.length}</b><em>тот же id, другое содержимое</em></div>
+        <div class="${cmp.likelyDup.length ? 'warn' : ''}"><span>Похожи на дубли</span><b>${cmp.likelyDup.length}</b><em>та же дата, тикер и цены</em></div>
+      </div>
+      <p class="sub">Дни календаря: новых ${cmp.days.fresh.length}, отличаются ${cmp.days.conflicts.length}. Скриншотов для добавления: ${cmp.shots.length}.${b.skipped.length ? ` <span class="loss">Пропущено повреждённых записей: ${b.skipped.length}</span> (${b.skipped.slice(0, 3).map(s => '№' + s.n + ': ' + esc(s.why)).join('; ')}${b.skipped.length > 3 ? '…' : ''}).` : ''}</p>
+      ${cmp.conflicts.length ? `<details class="bkd"><summary>Какие сделки отличаются</summary>${list(cmp.conflicts, x => `<li>в дневнике: ${tradeLine(x.existing)}<br>в копии: ${tradeLine(x.incoming)}</li>`)}</details>` : ''}
+      ${cmp.likelyDup.length ? `<details class="bkd"><summary>Какие похожи на дубли</summary>${list(cmp.likelyDup, x => `<li>${tradeLine(x.incoming)}</li>`)}</details>` : ''}
+      <div class="bkopts">
+        ${cmp.conflicts.length || cmp.days.conflicts.length ? `<label class="toggle"><input type="checkbox" id="bkOver"><span>Заменить отличающиеся записи версиями из копии (${n(cmp.conflicts.length + cmp.days.conflicts.length, 'запись', 'записи', 'записей')})</span></label>` : ''}
+        ${cmp.likelyDup.length ? `<label class="toggle"><input type="checkbox" id="bkDups"><span>Всё равно добавить похожие на дубли</span></label>` : ''}
+        ${cmp.settingsDiffer ? `<label class="toggle"><input type="checkbox" id="bkSet"><span>Взять настройки и правила из копии</span></label>` : ''}
+      </div>
+      <p class="sub" id="bkSum"></p>
+      <div class="btns"><button class="primary" id="bkGo">Восстановить</button><button id="bkCancel">Отмена</button></div>`;
+    box.hidden = false;
+    const sum = () => {
+      const p = restorePlan(cmp, b, bkOpts());
+      $('#bkSum').innerHTML = `Будет добавлено или обновлено: сделок ${p.trades.length}, дней ${p.days.length}, скриншотов ${p.shots.length}${p.settings ? ', настройки' : ''}. Удалено: ничего.${p.replaces ? ` <b class="warn-t">Заменится записей: ${p.replaces}.</b>` : ''}`;
+      const go = $('#bkGo'); go.disabled = !(p.trades.length || p.days.length || p.shots.length || p.settings); go.textContent = p.replaces ? 'Восстановить и заменить' : 'Восстановить'; go.dataset.sure = '';
+    };
+    box.querySelectorAll('input').forEach(i => i.onchange = sum); sum();
+    $('#bkCancel').onclick = () => { box.hidden = true; box.innerHTML = ''; bkPending = null; };
+    $('#bkGo').onclick = runRestore;
+    box.scrollIntoView({block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth'});
+  } catch (x) {
+    if (!(x instanceof BackupError)) console.error(x);
+    box.hidden = false; box.innerHTML = `<p class="loss"><b>Файл не восстановлен.</b> ${esc(x instanceof BackupError ? x.message : 'Не получилось прочитать файл.')} Данные дневника не изменены.</p>`;
+  }
 });
+async function runRestore() {
+  if (!bkPending) return;
+  const {b, cmp} = bkPending, p = restorePlan(cmp, b, bkOpts()), go = $('#bkGo');
+  if (p.replaces && go.dataset.sure !== '1') { go.dataset.sure = '1'; go.textContent = `Точно заменить записей: ${p.replaces}?`; return; }
+  go.disabled = true;
+  // restore point: the store as it was, so the whole restore can be undone in one step
+  const before = localStorage.getItem('tj-store-v1') || '{}', addedShots = [];
+  try { localStorage.setItem('tj-restore-point', before); localStorage.setItem('tj-restore-point-meta', JSON.stringify({at: Date.now(), file: bkPending.name, shots: []})); }
+  catch {
+    localStorage.removeItem('tj-restore-point'); localStorage.removeItem('tj-restore-point-meta');
+    if (p.replaces) { toast('Мало места для точки отката: сначала скачай копию текущего дневника'); go.disabled = false; return; }
+  }
+  try {
+    await writeMany(p.trades.map(({id, ...rest}) => [id, rest]), 'Восстанавливаю');
+    for (const k of p.days) await daysCol.doc(k).set(b.days[k]);
+    for (const id of p.shots) { await shotStore.put(await dataUrlToBlob(b.shots[id]), id); addedShots.push(id); }
+    if (p.settings) await profileRef.set({...DEF, ...p.settings});
+    try { const m = JSON.parse(localStorage.getItem('tj-restore-point-meta')); if (m) { m.shots = addedShots; localStorage.setItem('tj-restore-point-meta', JSON.stringify(m)); } } catch {}
+    $('#bkPreview').innerHTML = `<p class="win-t"><b>Готово.</b> Добавлено или обновлено сделок: ${p.trades.length}, дней: ${p.days.length}, скриншотов: ${addedShots.length}${p.settings ? ', настройки обновлены' : ''}. Ничего не удалено.</p>`;
+    toast(`Восстановлено сделок: ${p.trades.length}`, 'Отменить', undoRestore);
+  } catch (x) { dbErr(x); $('#bkPreview').innerHTML = '<p class="loss"><b>Восстановление прервано.</b> Часть записей могла записаться. Нажми «Отменить восстановление», чтобы вернуть дневник как был.</p>'; }
+  bkPending = null; renderBackup();
+}
+async function undoRestore() {
+  const snap = localStorage.getItem('tj-restore-point'); if (!snap) return;
+  let meta = {}; try { meta = JSON.parse(localStorage.getItem('tj-restore-point-meta')) || {}; } catch {}
+  localStorage.setItem('tj-store-v1', snap); for (const id of meta.shots || []) await shotStore.del(id).catch(() => {});
+  localStorage.removeItem('tj-restore-point'); localStorage.removeItem('tj-restore-point-meta');
+  toast('Восстановление отменено: дневник как был'); setTimeout(() => location.reload(), 700);
+}
+$('#bkUndo').onclick = () => {
+  const b = $('#bkUndo');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; const t = b.textContent; b.textContent = 'Точно вернуть дневник как был до восстановления?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = t; }, 5000); return; }
+  undoRestore();
+};
 async function writeMany(items, label) {
   let i = 0;
   for (const [id, body] of items) {

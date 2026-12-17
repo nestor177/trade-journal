@@ -541,3 +541,27 @@ main{view-transition-name:page}
 .standalone body{overscroll-behavior-y:none}
 .standalone .top{padding-top:max(8px,env(safe-area-inset-top))}
 .standalone .brand span#sync{display:none}
+
+/* ============ phase 5: backups ============ */
+.bkremind{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.bkremind span{flex:1 1 280px}
+.bkremind button{min-height:40px}
+label.inline{flex-direction:row;align-items:center;gap:12px;margin-top:12px;font-size:15px;color:var(--ink)}
+label.inline select{width:auto;min-width:200px}
+.bkpreview{margin-top:18px;padding:18px;border:1px solid var(--line2);border-radius:16px;background:color-mix(in srgb,var(--bg2) 70%,transparent)}
+.bkhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:14px}
+.bkhead b{font-family:var(--mono);font-size:14px;word-break:break-all}
+.bkgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.bkgrid>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.bkgrid span{font-size:13px;color:var(--mute)}
+.bkgrid b{font:700 26px/1.1 var(--disp)}
+.bkgrid em{font-style:normal;font-size:12px;color:var(--mute)}
+.bkgrid .warn{border-color:color-mix(in srgb,var(--warn) 50%,transparent)}.bkgrid .warn b{color:var(--warn)}
+.bkd summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:10px;font-weight:600;list-style:none}
+.bkd summary::-webkit-details-marker{display:none}
+.bkd summary::before{content:"";width:7px;height:7px;border-right:1.8px solid var(--mute);border-bottom:1.8px solid var(--mute);transform:rotate(-45deg);transition:transform .25s var(--ease)}
+.bkd[open] summary::before{transform:rotate(45deg)}
+.bklist{margin:0 0 10px;padding-left:20px;font-family:var(--mono);font-size:13px;line-height:1.7}
+.bkopts{display:grid;gap:4px;margin:8px 0}
+.warn-t{color:var(--warn)}.win-t{color:var(--win)}
+@media(max-width:760px){.bkgrid{grid-template-columns:repeat(2,minmax(0,1fr))}label.inline{flex-direction:column;align-items:stretch;gap:6px}label.inline select{width:100%}}

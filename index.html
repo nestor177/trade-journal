@@ -51,6 +51,7 @@
 
 <main class="wrap">
   <div id="banner" class="banner" hidden></div>
+  <div id="bkRemind" class="banner info bkremind" role="status" hidden><span></span><button class="primary" id="bkRemindGo">Скачать копию</button><button id="bkRemindLater">Через 3 дня</button></div>
 
   <!-- TODAY: a sequence of scenes -->
   <section id="v-today" class="view">
@@ -265,16 +266,20 @@
       <div id="csvMap"></div>
     </div>
     <div class="card pcard">
-      <h2>Экспорт и резервная копия</h2>
+      <h2>Резервная копия</h2>
+      <p class="hint" style="margin:0 0 14px">Дневник хранится только в этом браузере. Если очистить данные сайта или сменить устройство, вернуть сделки можно только из копии.</p>
+      <p class="appstate" id="bkLast"></p>
       <div class="btns">
-        <button id="expCsv">Скачать CSV</button>
-        <button id="expJson">Скачать резервную копию (JSON)</button>
-        <button id="copyCsv">Копировать CSV</button>
-        <label class="filebtn">Восстановить из JSON<input id="impJson" type="file" accept=".json,application/json"></label>
+        <button class="primary" id="expJson">Скачать резервную копию</button>
+        <label class="filebtn">Восстановить из копии…<input id="impJson" type="file" accept=".json,application/json"></label>
+        <button id="bkUndo" class="danger" hidden>Отменить восстановление</button>
       </div>
       <label class="toggle"><input type="checkbox" id="expShots" checked><span>Сохранять в копию скриншоты сделок</span></label>
-      <p class="hint" style="margin:10px 0 0">Всё хранится только в этом браузере. Делай копию раз в неделю: если очистить данные сайта или сменить браузер, дневник без копии не вернуть. При восстановлении сделки с теми же id пропускаются, ничего не перезаписывается.</p>
+      <label class="inline">Напоминать о копии<select id="bkEvery"><option value="7">раз в неделю</option><option value="14">раз в две недели</option><option value="30">раз в месяц</option><option value="0">не напоминать</option></select></label>
+      <div id="bkPreview" class="bkpreview" hidden></div>
       <p class="sub" id="bkMsg" role="status" style="margin-top:8px"></p>
+      <h3 style="margin-top:26px">Экспорт сделок</h3>
+      <div class="btns"><button id="expCsv">Скачать CSV</button><button id="copyCsv">Копировать CSV</button></div>
     </div>
     <div class="card pcard">
       <h2>Демо-данные</h2>
