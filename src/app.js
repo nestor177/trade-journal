@@ -1,5 +1,6 @@
 import {num, sum, money, rf, pct, parseD, ymd, minsOf, BUCKETS, plural, calc, simulate, stats, group, bucketOf, parseCsv, normDate, normTime, pnum} from './core.js';
-import {localDB, shotStore, blobToDataUrl, dataUrlToBlob, ai, aiConfigured} from './store.js';
+import {localDB, shotStore, blobToDataUrl, dataUrlToBlob, ai, aiConfigured, aiEndpoint} from './store.js';
+import {initCoach, hasConsent} from './coach.js';
 import {initPWA} from './pwa.js';
 import {initLayout, currentMode} from './layout-ui.js';
 import {makeBackup, parseBackup, compareBackup, restorePlan, reminderDue, backupName, BackupError} from './backup.js';
@@ -122,6 +123,7 @@ function render() {
   if (view === 'stats') renderStats();
   if (view === 'calendar') renderCal();
   if (view === 'prefs') renderPrefs(); else renderBackup();
+  if (view === 'coach') coachSubs.forEach(f => f());
 }
 function todayTrades() { const d = nyNow().date; return T.filter(t => t.date === d); }
 
@@ -169,7 +171,22 @@ function setRules(rows) {
   }
 }
 const skel = w => `<span class="sk" style="width:${w}"></span>`;
+/* first run: optional, skippable, restartable; steps tick from the journal's real state */
+function renderOnboarding() {
+  const st = localStorage.getItem('tj-onb'), real = raw.filter(t => !t.demo).length;
+  const show = loaded && st !== 'skipped' && st !== 'done' && (st === 'again' || !real);
+  $('#onb').hidden = !show; if (!show) return;
+  const done = {risk: localStorage.getItem('tj-onb-risk') === '1', demo: raw.some(t => t.demo) || localStorage.getItem('tj-onb-demo') === '1', first: real > 0};
+  for (const li of document.querySelectorAll('#onb li')) li.classList.toggle('done', !!done[li.dataset.s]);
+  $('#onbDemo').disabled = done.demo; $('#onbDemo').textContent = done.demo ? 'Демо добавлены' : 'Добавить демо-сделки';
+  if (done.risk && done.first) localStorage.setItem('tj-onb', 'done');
+}
+$('#onbSkip').onclick = () => { localStorage.setItem('tj-onb', 'skipped'); $('#onb').hidden = true; toast('Знакомство скрыто. Вернуть можно в настройках.'); };
+$('#onbDemo').onclick = async () => { localStorage.setItem('tj-onb-demo', '1'); await addDemo(); renderOnboarding(); };
+$('#onbFirst').onclick = () => openForm();
+$('#onbAgain').onclick = () => { localStorage.setItem('tj-onb', 'again'); location.hash = '#today'; schedule(); toast('Знакомство снова на экране «Сегодня»'); };
 function renderToday() {
+  renderOnboarding();
   const nn = nyNow(), tt = todayTrades(), s = stats(tt);
   const pe = $('#tdPnl');
   if (!loaded) pe.innerHTML = skel('3.2ch'); else { pe.className = 'big ' + cls(s.net); countUp(pe, Math.round(s.net * 100) / 100, money); }
@@ -686,6 +703,7 @@ $('#tfDel').onclick = async () => {
 let tradeCtl = null;
 $('#tradeAi').onclick = async () => {
   if (!sample) return;
+  if (!hasConsent()) { toast('Сначала разреши отправку данных в «Разборе ИИ»', 'Открыть', () => { closeForm(); location.hash = '#coach'; }); return; }
   const f = calc(readForm()), out = $('#tradeAiOut'), btn = $('#tradeAi');
   tradeCtl?.abort(); tradeCtl = new AbortController();
   btn.disabled = true; out.textContent = 'Смотрю сделку…'; out.classList.add('streaming');
@@ -698,7 +716,7 @@ $('#tradeAi').onclick = async () => {
 Разметка: ${SETUPS.filter(([k]) => f.setups[k]).map(([, l]) => l).join(', ') || 'нет'}; оценка ${f.grade || '—'}; ошибки: ${f.mistakes.join(', ') || 'нет'}; состояние: ${f.emo || '—'}; заметка: ${f.notes || '—'}.
 Для сравнения, его сделки с ${f.full ? 'полной' : 'неполной'} схемой: ${same.n} шт., винрейт ${pct(same.win)}, ${money(same.exp)} в среднем.`;
   try {
-    const r = await sample(prompt, {signal: tradeCtl.signal, cache: false, ...(images.length ? {images} : {}), onText: ({text}) => { out.textContent = text; }});
+    const r = await sample(prompt, {signal: tradeCtl.signal, cache: false, ...(images.length ? {images} : {}), onText: text => { out.textContent = text; }});
     out.textContent = r.text;
   } catch (x) {
     if (x?.name === 'AbortError') return;
@@ -753,7 +771,7 @@ function prefsChanged() {
   S.check = $('#p-check').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 15);
   $('#pSaved').textContent = 'Сохраняю…';
   clearTimeout(prefTimer);
-  prefTimer = setTimeout(() => { const body = {...S}; prefChain = prefChain.then(() => profileRef.set(body)).then(() => $('#pSaved').textContent = 'Сохранено').catch(x => { dbErr(x); $('#pSaved').textContent = 'Не сохранилось'; }); }, 600);
+  prefTimer = setTimeout(() => { const body = {...S}; prefChain = prefChain.then(() => { localStorage.setItem('tj-onb-risk', '1'); return profileRef.set(body); }).then(() => $('#pSaved').textContent = 'Сохранено').catch(x => { dbErr(x); $('#pSaved').textContent = 'Не сохранилось'; }); }, 600);
 }
 [...PK.map(k => '#p-' + k), '#p-mistakes', '#p-check'].forEach(s => $(s).addEventListener('input', prefsChanged));
 
@@ -981,24 +999,17 @@ $('#demoDel').onclick = async () => {
   renderPrefs();
 };
 
-/* ============ AI coach ============ */
-function renderCoachState() {
-  const card = $('#aOut').closest('.card');
-  card.querySelector('.filters').hidden = true; card.querySelector('.ask').hidden = true;
-  $('#aOut').innerHTML = `<div class="offline"><span class="pill"><i></i>Не подключено</span><h3>ИИ-разбор пока выключен</h3><p>Этот сайт статический: у него нет своего сервера, а ключ к языковой модели нельзя хранить в браузере, его увидел бы любой посетитель. Поэтому здесь ничего не генерируется и не выдумывается.</p><p>Чтобы включить разбор, нужен свой небольшой сервер, который держит ключ у себя. Как его подключить, описано в README проекта.</p><p class="sub">Пока разбора нет, выводы по твоим цифрам есть на экранах «Сегодня» и «Аналитика».</p><div class="btns"><a class="btn" href="#stats">Открыть аналитику</a></div></div>`;
-}
-if (!aiConfigured) queueMicrotask(renderCoachState);
-let aCtl = null, aHist = [];
-function coachData(scope) {
+/* ============ AI coach: facts here, interpretation from the user's own server (src/coach.js) ============ */
+function coachData(scope, {notes = true, diary = true} = {}) {
   const ws = weekStart(nyNow().date);
   let a = scope === 'today' ? todayTrades() : scope === 'all' ? T : scope === 'week' ? T.filter(t => t.date >= ws) : scope === 'lweek' ? T.filter(t => t.date >= addDays(ws, -7) && t.date < ws) : T.slice(-+scope);
-  const s = stats(a), lines = a.map(t => [t.date, t.time, t.ticker, t.dir, t.entry ?? '', t.stop ?? '', t.exit ?? '', t.qty ?? '', t.pnl.toFixed(0), t.R == null ? '' : t.R.toFixed(2), SETUPS.filter(([k]) => t.setups[k]).map(([k]) => SHORT[k]).join('+'), t.grade || '', [...t.mistakes, ...t.breaks].join('/'), t.emo || '', (t.notes || '').replace(/\s+/g, ' ').slice(0, 140)].join(';'));
+  const s = stats(a), lines = a.map(t => [t.date, t.time, t.ticker, t.dir, t.entry ?? '', t.stop ?? '', t.exit ?? '', t.qty ?? '', t.pnl.toFixed(0), t.R == null ? '' : t.R.toFixed(2), SETUPS.filter(([k]) => t.setups[k]).map(([k]) => SHORT[k]).join('+'), t.grade || '', [...t.mistakes, ...t.breaks].join('/'), t.emo || '', notes ? (t.notes || '').replace(/\s+/g, ' ').slice(0, 140) : ''].join(';'));
   const ins = insights(a).map(([, h]) => h.replace(/<[^>]+>/g, ''));
   return {a, text: `Счёт: $${S.account}, риск на сделку ${S.riskPct}%, дневной лимит убытка $${S.maxLoss}, максимум ${S.maxTrades} сделок в день.
 Стратегия трейдера: скальпинг акций на 1-минутном графике после открытия Нью-Йорка (9:30 ET). Схема: снятие ликвидности (sweep) → слом структуры (BOS) → вход от ордер-блока (OB) или FVG, желательно в зоне EQ 50%.
 Итог по выборке: ${s.n} сделок, P&L $${s.net.toFixed(0)}, винрейт ${pct(s.win)}, средний R ${s.avgR == null ? '—' : s.avgR.toFixed(2)}, profit factor ${s.pf == null ? '—' : s.pf === Infinity ? '∞' : s.pf.toFixed(2)}, макс. просадка $${s.dd.toFixed(0)}.
 Автоматические выводы: ${ins.join(' | ') || 'нет'}
-Дневниковые записи: ${Object.entries(days).filter(([d]) => a.some(t => t.date === d)).slice(-10).map(([d, v]) => `${d}: план «${(v.plan || '').slice(0, 120)}», итог «${(v.review || '').slice(0, 160)}», оценка ${v.mood || '—'}`).join(' || ') || 'нет'}
+Дневниковые записи: ${diary ? (Object.entries(days).filter(([d]) => a.some(t => t.date === d)).slice(-10).map(([d, v]) => `${d}: план «${(v.plan || '').slice(0, 120)}», итог «${(v.review || '').slice(0, 160)}», оценка ${v.mood || '—'}`).join(' || ') || 'нет') : 'не передаются'}
 Сделки (дата;время ET;тикер;направление;вход;стоп;выход;акций;P&L $;R;сетап;оценка;ошибки;состояние;заметка):
 ${lines.join('\n')}`};
 }
@@ -1008,31 +1019,23 @@ const FOCUS = {general: 'Сделай общий разбор: 3 главные 
   setups: 'Сфокусируйся на сетапах: какие комбинации элементов схемы реально дают преимущество, какие стоит выкинуть, нужен ли EQ, насколько важна оценка сетапа.',
   week: 'Подведи итоги недели: результат по дням, лучший и худший день и почему, соблюдались ли лимиты, какие ошибки повторялись, что из дневниковых записей подтверждается цифрами. В конце — 3 правила на следующую неделю.',
   plan: 'Составь короткий план и набор жёстких правил на завтрашнюю сессию на основе этих данных: когда торговать, какие сетапы брать, когда останавливаться.'};
-async function ask(prompt, data, follow) {
-  if (!sample) { renderCoachState(); return; }
-  if (!data.a.length) { $('#aOut').textContent = 'В выбранной выборке нет сделок.'; return; }
-  aCtl?.abort(); aCtl = new AbortController();
-  const sys = `Ты — опытный ментор по дисциплине и исполнению для внутридневного трейдера. Отвечай по-русски, коротко и конкретно, опирайся только на данные ниже и приводи цифры. Не давай инвестиционных рекомендаций и не советуй, какие бумаги покупать или продавать — разбирай исполнение, риск-менеджмент и психологию. Без Markdown-таблиц; используй короткие абзацы и списки с дефисом.\n\n${data.text}`;
-  const msgs = follow ? [...aHist, {role: 'user', content: prompt}] : [{role: 'user', content: sys + '\n\nЗадача: ' + prompt}];
-  $('#aGo').disabled = $('#aAsk').disabled = true; $('#aStop').hidden = false; aiBusy(true); $('#aOut').classList.add('streaming');
-  const out = $('#aOut'); const before = follow ? out.textContent + '\n\n— — —\nВопрос: ' + prompt + '\n\n' : '';
-  out.textContent = before + 'Думаю…';
-  try {
-    const r = await sample(msgs, {signal: aCtl.signal, cache: false, onText: ({text}) => { out.textContent = before + text; }});
-    out.textContent = before + r.text;
-    aHist = [...msgs, {role: 'assistant', content: r.text}];
-  } catch (x) {
-    if (x?.name === 'AbortError' || x?.code === 'aborted') out.textContent += '\n\n(остановлено)';
-    else if (x?.code === 'not_granted') out.textContent = 'Доступ к ИИ не выдан для этой страницы.';
-    else if (x?.code === 'rate_limited') out.textContent = before + 'Лимит запросов. Попробуй через минуту.';
-    else { console.error(x); out.textContent = before + (x?.text || '') + '\nНе получилось получить ответ. Попробуй ещё раз.'; }
-  } finally { $('#aGo').disabled = $('#aAsk').disabled = false; $('#aStop').hidden = true; aiBusy(false); $('#aOut').classList.remove('streaming'); }
-}
-$('#aGo').onclick = () => { aHist = []; ask(FOCUS[$('#aFocus').value], coachData($('#aScope').value)); };
-$('#aStop').onclick = () => aCtl?.abort();
-const askQ = () => { const q = $('#aQ').value.trim(); if (!q) return; $('#aQ').value = ''; const d = coachData($('#aScope').value); ask(aHist.length ? q : 'Ответь на вопрос трейдера: ' + q, d, aHist.length > 0); };
-$('#aAsk').onclick = askQ; $('#aQ').addEventListener('keydown', e => { if (e.key === 'Enter') askQ(); });
-
+const SCOPE_NAMES = {20: 'последние 20', 50: 'последние 50', today: 'сегодня', week: 'эта неделя', lweek: 'прошлая неделя', all: 'всё время'};
+const coachSubs = [];
+initCoach({
+  ai: ai ? (messages, {signal, onText}) => ai(messages, {signal, onText}) : null,
+  endpoint: aiEndpoint,
+  system: `Ты — опытный ментор по дисциплине и исполнению для внутридневного трейдера. Отвечай по-русски, коротко и конкретно, опирайся только на данные ниже и приводи цифры. Не давай инвестиционных рекомендаций и не советуй, какие бумаги покупать или продавать — разбирай исполнение, риск-менеджмент и психологию. Без Markdown-таблиц; используй короткие абзацы и списки с дефисом. Факты, которые ты получаешь, посчитаны программой; если вывод не следует из них, так и скажи.`,
+  prompts: FOCUS,
+  facts(scope) {
+    const {a} = coachData(scope), s = stats(a);
+    const cost = group(a, t => t.mistakes).filter(g => g.s.net < 0).sort((x, y) => x.s.net - y.s.net)[0];
+    return {a, s, breaks: a.filter(t => t.breaks.length).length, topMistake: cost ? {k: cost.k, net: cost.s.net} : null, scopeName: SCOPE_NAMES[scope] || scope};
+  },
+  payload(scope, opts) { const d = coachData(scope, opts); return {n: d.a.length, text: d.text, scopeName: SCOPE_NAMES[scope] || scope}; },
+  subscribe: fn => coachSubs.push(fn),
+  fmt: {money, pct, rf, esc, plural},
+  toast, onBusy: b => aiBusy(b)
+});
 /* ============ motion & atmosphere ============ */
 const aiBusy = on => dispatchEvent(new CustomEvent('tj-ai', {detail: on}));
 if (reduceMotion) document.documentElement.classList.add('reduce');

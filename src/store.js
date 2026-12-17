@@ -80,14 +80,28 @@ export const dataUrlToBlob = async u => (await fetch(u)).blob();
    answers {text}. Without it the AI screens show a clear "not connected" state and never invent text. */
 const AI_URL = import.meta.env.VITE_AI_ENDPOINT || '';
 export const aiConfigured = !!AI_URL;
-export const ai = AI_URL ? async (input, {signal, images} = {}) => {
+export const aiEndpoint = AI_URL;
+/* The server may answer JSON {text} in one piece, or stream plain text (text/plain or
+   text/event-stream with "data:" lines); streamed text shows up as it arrives. */
+export const ai = AI_URL ? async (input, {signal, images, onText} = {}) => {
   const messages = typeof input === 'string' ? [{role: 'user', content: input}] : input;
   let res;
-  try { res = await fetch(AI_URL, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({messages, images}), signal}); }
+  try { res = await fetch(AI_URL, {method: 'POST', headers: {'content-type': 'application/json', accept: 'application/json, text/plain, text/event-stream'}, body: JSON.stringify({messages, images}), signal}); }
   catch (e) { if (e?.name === 'AbortError') throw e; const err = new Error('network'); err.code = 'unavailable'; throw err; }
   if (res.status === 429) { const err = new Error('rate'); err.code = 'rate_limited'; throw err; }
   if (!res.ok) { const err = new Error('http ' + res.status); err.code = 'unavailable'; throw err; }
-  const body = await res.json().catch(() => ({}));
-  if (typeof body.text !== 'string' || !body.text.trim()) { const err = new Error('empty'); err.code = 'empty'; throw err; }
-  return {text: body.text};
+  const type = res.headers.get('content-type') || '';
+  let text = '';
+  if (res.body && /^text\/(plain|event-stream)/.test(type)) {
+    const sse = type.startsWith('text/event-stream'), rd = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    for (;;) {
+      const {value, done} = await rd.read(); if (done) break;
+      if (!sse) text += value;
+      else { buf += value; const parts = buf.split('\n'); buf = parts.pop(); for (const l of parts) if (l.startsWith('data:') && l.slice(5).trim() !== '[DONE]') text += l.slice(5).replace(/^ /, '').replace(/\\n/g, '\n'); }
+      onText?.(text);
+    }
+  } else { const body = await res.json().catch(() => ({})); text = typeof body.text === 'string' ? body.text : ''; }
+  if (!text.trim()) { const err = new Error('empty'); err.code = 'empty'; throw err; }
+  return {text};
 } : null;

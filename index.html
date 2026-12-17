@@ -55,6 +55,15 @@
 
   <!-- TODAY: a sequence of scenes -->
   <section id="v-today" class="view">
+    <section class="onb card" id="onb" aria-labelledby="onbT" hidden>
+      <div class="onbhead"><h2 id="onbT">С чего начать</h2><button type="button" class="linkbtn" id="onbSkip">Пропустить знакомство</button></div>
+      <p class="sub">Три шага, каждый можно пропустить. Дневник хранится только в этом браузере, регистрация не нужна.</p>
+      <ol class="onbsteps">
+        <li data-s="risk"><span class="tick" aria-hidden="true"></span><div><b>Задай риск и лимиты</b><span class="sub">Размер счёта, риск на сделку, дневной стоп. По ним считаются R, размер позиции и правила на день.</span></div><a class="btn" href="#prefs">Открыть настройки</a></li>
+        <li data-s="demo"><span class="tick" aria-hidden="true"></span><div><b>Посмотри дневник на примере</b><span class="sub">60 выдуманных сделок, помеченных как демо. Удаляются одной кнопкой и не смешиваются с твоими.</span></div><button type="button" id="onbDemo">Добавить демо-сделки</button></li>
+        <li data-s="first"><span class="tick" aria-hidden="true"></span><div><b>Запиши первую сделку</b><span class="sub">Вход, стоп, выход и разметка схемы. Остальное посчитается само.</span></div><button type="button" class="primary" id="onbFirst">Записать сделку</button></li>
+      </ol>
+    </section>
     <div class="hero">
       <div class="sess rv">
         <div>
@@ -216,17 +225,31 @@
   <!-- COACH -->
   <section id="v-coach" class="view" hidden>
     <div class="vhead coachhead"><div class="rv"><h2 class="display">Разбор ИИ</h2><p class="lede">Разбор твоей статистики, сделок и заметок: где уходят деньги и что поменять в исполнении. Без советов, что покупать.</p></div><div class="stage" data-3d="ai"></div></div>
-    <div class="card">
-      <div class="filters" style="margin-top:0">
-        <select id="aScope" aria-label="Какие сделки"><option value="20">Последние 20 сделок</option><option value="50">Последние 50</option><option value="today">Только сегодня</option><option value="week">Эта неделя</option><option value="lweek">Прошлая неделя</option><option value="all">Все сделки</option></select>
-        <select id="aFocus" aria-label="Фокус"><option value="general">Общий разбор</option><option value="mistakes">Ошибки и дисциплина</option><option value="timing">Тайминг входов после открытия</option><option value="setups">Какие сетапы работают</option><option value="week">Итоги недели</option><option value="plan">План и правила на завтра</option></select>
-        <button class="primary" id="aGo">Разобрать</button>
-        <button id="aStop" hidden>Стоп</button>
-      </div>
-      <div id="aOut" class="aout"></div>
-      <div class="ask">
-        <input id="aQ" type="text" placeholder="Свой вопрос: например, почему я сливаю по пятницам?" aria-label="Вопрос ИИ">
-        <button id="aAsk">Спросить</button>
+    <div class="coach">
+      <aside class="card factcard" aria-labelledby="factsT">
+        <span class="chip fact">Факты из дневника</span>
+        <h3 id="factsT">Что показывают сделки</h3>
+        <select id="aScope" aria-label="Какие сделки разбирать"><option value="20">Последние 20 сделок</option><option value="50">Последние 50</option><option value="today">Только сегодня</option><option value="week">Эта неделя</option><option value="lweek">Прошлая неделя</option><option value="all">Всё время</option></select>
+        <div id="aFacts"></div>
+        <p class="sub">Посчитано в этом браузере по твоим записям, теми же формулами, что в «Аналитике». Без ИИ.</p>
+      </aside>
+      <div class="card chat" id="aChat">
+        <div class="chathead"><span class="chip ai">Интерпретация ИИ</span><span id="aConn"></span><span class="grow"></span><button type="button" id="aClear" class="linkbtn" hidden>Очистить историю</button></div>
+        <div id="aOffline" class="offline"><span class="pill"><i></i>Не подключено</span><h3>ИИ-разбор пока выключен</h3><p>Этот сайт статический: у него нет своего сервера, а ключ к языковой модели нельзя хранить в браузере, его увидел бы любой посетитель. Поэтому здесь ничего не генерируется и не выдумывается.</p><p>Чтобы включить разбор, нужен свой небольшой сервер, который держит ключ у себя. Как его подключить, описано в README проекта.</p><p class="sub">Факты слева считаются и без ИИ. Подробные срезы — в «Аналитике».</p><div class="btns"><a class="btn" href="#stats">Открыть аналитику</a></div></div>
+        <div class="perm" id="aPerm" role="dialog" aria-labelledby="permT" hidden>
+          <h3 id="permT">Что уйдёт на сервер</h3>
+          <p id="pWhat"></p>
+          <label class="toggle"><input type="checkbox" id="pNotes"><span>Добавить заметки к сделкам</span></label>
+          <label class="toggle"><input type="checkbox" id="pDiary"><span>Добавить план и итог дня из дневника</span></label>
+          <p class="sub">Получатель: <b id="pHost"></b>, сервер, который подключил ты. Скриншоты в общий разбор не уходят. Разрешение можно отозвать в любой момент.</p>
+          <div class="btns"><button type="button" class="primary" id="pAllow">Разрешить и отправить</button><button type="button" id="pCancel">Не отправлять</button></div>
+        </div>
+        <ol id="aLog" class="log" aria-live="polite"></ol>
+        <div class="composer">
+          <div class="row"><select id="aFocus" aria-label="Тема разбора"><option value="general">Общий разбор</option><option value="mistakes">Ошибки и дисциплина</option><option value="timing">Тайминг входов после открытия</option><option value="setups">Какие сетапы работают</option><option value="week">Итоги недели</option><option value="plan">План на завтра</option></select><button class="primary" id="aGo">Разобрать</button><button id="aStop" hidden>Остановить</button></div>
+          <div class="ask"><input id="aQ" type="text" placeholder="Свой вопрос: например, почему я сливаю по пятницам?" aria-label="Вопрос ИИ" enterkeyhint="send"><button id="aAsk">Спросить</button></div>
+          <p class="sub consent" id="aConsent"></p>
+        </div>
       </div>
     </div>
   </section>
@@ -291,7 +314,7 @@
     <div class="card pcard">
       <h2>Демо-данные</h2>
       <p class="hint">60 правдоподобных сделок, чтобы посмотреть аналитику до того, как наберутся свои. Помечены как демо и удаляются одной кнопкой.</p>
-      <div class="btns"><button id="demoAdd">Добавить демо-сделки</button><button id="demoDel">Удалить демо-сделки</button></div>
+      <div class="btns"><button id="demoAdd">Добавить демо-сделки</button><button id="demoDel">Удалить демо-сделки</button><button id="onbAgain">Показать знакомство снова</button></div>
       <p class="sub" id="demoMsg"></p>
     </div>
   </section>
