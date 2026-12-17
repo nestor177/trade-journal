@@ -1,5 +1,6 @@
 import {num, sum, money, rf, pct, parseD, ymd, minsOf, BUCKETS, plural, calc, simulate, stats, group, bucketOf, parseCsv, normDate, normTime, pnum} from './core.js';
 import {localDB, shotStore, blobToDataUrl, dataUrlToBlob, ai, aiConfigured} from './store.js';
+import {initPWA} from './pwa.js';
 /* ============ helpers ============ */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -88,6 +89,8 @@ addEventListener('resize', moveInd);
 function staggerIn(box, sel) { if (reduceMotion) return; box.querySelectorAll(sel).forEach((el, i) => el.style.setProperty('--i', Math.min(i, 16))); box.classList.add('stagger'); clearTimeout(box._st); box._st = setTimeout(() => box.classList.remove('stagger'), 1600); }
 const VIEWS = ['today', 'journal', 'stats', 'calendar', 'coach', 'prefs'];
 function route() {
+  // app shortcut «Записать сделку»: open the form over Today and leave a clean address behind
+  if (location.hash === '#new') { history.replaceState(null, '', '#today'); setTimeout(() => openForm(), 60); }
   const h = location.hash.slice(1), prev = view; view = VIEWS.includes(h) ? h : 'today';
   if (prev !== view && booted) scrollTo({top: 0, behavior: 'instant'});
   for (const v of VIEWS) $('#v-' + v).hidden = v !== view;
@@ -189,7 +192,7 @@ function renderToday() {
   renderCheck();
   // today's journal
   $('#jtSum').innerHTML = tt.length ? `${tt.length} ${plural(tt.length, 'сделка', 'сделки', 'сделок')} · <b class="${cls(s.net)}">${money(s.net)}</b> · ${rf(s.sumR)} · винрейт ${pct(s.win)}` : '';
-  $('#jtList').innerHTML = !loaded ? '<p class="empty">Загружаю сделки…</p>' : tt.length ? tt.map(rowHtml).join('') : `<div class="empty"><b>Сегодня сделок пока нет</b>Запиши первую после входа — это 20 секунд.<div class="btns"><button class="primary" data-act="new">+ Записать сделку</button>${T.length ? '' : '<button data-act="demo">Посмотреть на демо-данных</button>'}</div></div>`;
+  $('#jtList').innerHTML = !loaded ? '<p class="empty">Загружаю сделки…</p>' : tt.length ? tt.map(rowHtml).join('') : `<div class="empty"><svg class="markmono" viewBox="0 0 64 64" aria-hidden="true"><use href="#mark-mono"/></svg><b>Сегодня сделок пока нет</b>Запиши первую после входа — это 20 секунд.<div class="btns"><button class="primary" data-act="new">+ Записать сделку</button>${T.length ? '' : '<button data-act="demo">Посмотреть на демо-данных</button>'}</div></div>`;
   bindEmpty();
   // what-if teaser over all trades
   const box = $('#teaseBox'), few = T.length < 5;
@@ -410,7 +413,7 @@ function rowHtml(t) {
   return `<button class="tr" data-id="${esc(t.id)}"><span>${esc(t.time || '')}</span><span class="tk">${esc(t.ticker || '—')}</span><span><span class="badge ${t.dir === 'short' ? 'short' : 'long'}">${t.dir === 'short' ? 'S' : 'L'}</span>${t.grade ? ` <span class="badge">${esc(t.grade)}</span>` : ''}</span><span class="tags tg">${su}${mi}${t.demo ? '<i>демо</i>' : ''}${t.notes ? `<span class="note">${esc(t.notes.slice(0, 90))}${t.notes.length > 90 ? '…' : ''}</span>` : ''}</span>${t.shots.length ? thumb(t.shots) : '<span class="thumb none" aria-hidden="true"></span>'}<span class="num rr ${cls(t.R)}">${rf(t.R)}</span><span class="num ${cls(t.pnl)}">${money(t.pnl)}</span></button>`;
 }
 document.addEventListener('click', e => { const r = e.target.closest('.tr'); if (r) { const t = raw.find(x => x.id === r.dataset.id); if (t) openForm(t); } });
-function emptyHtml() { return `<div class="empty"><b>Здесь будут твои сделки</b>Нажми «+ Сделка» после каждого входа — это занимает 20 секунд.<div class="btns"><button class="primary" data-act="new">Записать первую сделку</button><button data-act="demo">Посмотреть на демо-данных</button></div></div>`; }
+function emptyHtml() { return `<div class="empty"><svg class="markmono" viewBox="0 0 64 64" aria-hidden="true"><use href="#mark-mono"/></svg><b>Здесь будут твои сделки</b>Нажми «+ Сделка» после каждого входа — это занимает 20 секунд.<div class="btns"><button class="primary" data-act="new">Записать первую сделку</button><button data-act="demo">Посмотреть на демо-данных</button></div></div>`; }
 function bindEmpty() { $$('[data-act=new]').forEach(b => b.onclick = () => openForm()); $$('[data-act=demo]').forEach(b => b.onclick = addDemo); }
 
 /* ============ stats ============ */
@@ -965,6 +968,7 @@ function loadScene() {
 let renderQueued = false;
 function schedule() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); }
 async function boot() {
+  document.documentElement.classList.add('booting');
   route();
   db = localDB(); uid = 'local'; assets = {upload: f => shotStore.put(f)}; sample = ai;
   await shotStore.loadAll();
@@ -972,7 +976,7 @@ async function boot() {
   tradesCol = profileRef.collection('trades'); daysCol = profileRef.collection('days');
   const slow = setTimeout(() => { if (!loaded) setSync('медленно грузится…'); }, 10000);
   profileRef.onSnapshot(s => { if (s.metadata.fromCache && !s.exists) return; if (s.exists) S = {...DEF, ...s.data()}; if (!s.metadata.fromCache) profileLoaded = true; rebuild(); schedule(); }, e => { console.error(e); profileLoaded = true; });
-  tradesCol.onSnapshot(s => { raw = s.docs.map(d => ({id: d.id, ...d.data()})); rebuild(); if (!s.metadata.fromCache) { loaded = true; clearTimeout(slow); setSync('сохранено в этом браузере'); } else if (raw.length) loaded = true; schedule(); },
+  tradesCol.onSnapshot(s => { raw = s.docs.map(d => ({id: d.id, ...d.data()})); rebuild(); if (!s.metadata.fromCache) { loaded = true; document.documentElement.classList.remove('booting'); clearTimeout(slow); setSync('сохранено в этом браузере'); } else if (raw.length) loaded = true; schedule(); },
     e => { console.error(e); clearTimeout(slow); loaded = true; setSync('ошибка хранилища'); schedule(); });
   daysCol.onSnapshot(s => { const nd = {}; s.docs.forEach(d => nd[d.id] = d.data()); days = nd; if (view === 'calendar') renderCal(); if (view === 'today') renderPlan(); }, e => console.error(e));
 }
@@ -1002,3 +1006,4 @@ setInterval(tickClock, 1000);
 setInterval(() => { if (view === 'today' && $('#sheet').hidden) renderToday(); renderHeader(); }, 60000);
 boot();
 loadScene();
+initPWA({toast, beforeReload: async () => { flushPlan(); flushDay(); clearTimeout(prefTimer); await prefChain; }});

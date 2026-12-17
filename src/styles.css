@@ -5,7 +5,8 @@
 --ink:light-dark(#0a0f10,#eef5f3);--mute:light-dark(#4b5957,#a2afad);
 --win:light-dark(#08887d,#35e0c8);--loss:light-dark(#b0153e,#ff4d6d);--bur:light-dark(#8e1235,#6d0f2c);--warn:light-dark(#b3600a,#ff9f43);
 --head:light-dark(rgba(237,241,240,.82),rgba(5,7,8,.74));
---disp:"Space Grotesk Variable",system-ui,sans-serif;--ui:"Inter Variable",system-ui,sans-serif;--mono:"JetBrains Mono Variable",ui-monospace,monospace;
+--disp:"Inter Tight Variable","Inter Variable",system-ui,sans-serif;
+--bz1:light-dark(#9a6436,#e2b07a);--bz2:light-dark(#74492a,#a8733f);--bz3:light-dark(#4d2f1a,#6a4426);--rule:light-dark(#0a7f72,#35e0c8);--ui:"Inter Variable",system-ui,sans-serif;--mono:"JetBrains Mono Variable",ui-monospace,monospace;
 --r:18px;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.3,.5,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -18,7 +19,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--ui);ove
 .grain{position:fixed;inset:-50%;z-index:90;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 main,.top,.sheet,.toast,.lightbox{position:relative;z-index:2}
 .wrap{max-width:1280px;margin:0 auto;padding-inline:max(20px,env(safe-area-inset-left))}
-h1,h2,h3{line-height:1.08;margin:0;font-family:var(--disp);letter-spacing:-.015em}
+h1,h2,h3{line-height:1.08;margin:0;font-family:var(--disp);letter-spacing:-.02em;text-wrap:balance}
 h2{font-size:24px;font-weight:700;margin:34px 0 14px}
 h3{font-size:19px;font-weight:600;margin:0 0 12px}
 p{margin:0}
@@ -63,7 +64,14 @@ input[type=checkbox]:checked::before{transform:scale(1)}
 .mprefs{display:none}
 .toprow{display:flex;align-items:center;gap:14px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);flex:none}
-.brand svg{width:30px;height:30px;color:var(--win)}
+.brand svg.mark{width:34px;height:34px;flex:none}
+.bz1{stop-color:var(--bz1)}.bz2{stop-color:var(--bz2)}.bz3{stop-color:var(--bz3)}
+.mk-rule{fill:var(--rule)}.mk-rule,.mk-rule-m{transform-box:fill-box;transform-origin:left center}
+/* loading identity: the rule under the total draws itself while data or the sculpture loads */
+@keyframes rule-draw{0%{transform:scaleX(0);opacity:1}60%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.booting .brand .mk-rule{animation:rule-draw 1.4s cubic-bezier(.23,1,.32,1) infinite}
+.markmono{display:block;color:color-mix(in srgb,var(--mute) 55%,transparent);margin:0 auto 18px;width:56px;height:56px}
+.markmono .mk-rule-m{fill:var(--win);opacity:.55}
 .brand div{display:flex;flex-direction:column;line-height:1.1}
 .brand b{font-family:var(--disp);font-size:18px;font-weight:700;white-space:nowrap}
 .brand span{font-size:11px;color:var(--mute)}
@@ -224,7 +232,7 @@ input[type=checkbox]:checked::before{transform:scale(1)}
 .tags i.cam{border:0;padding:0}
 .tags .note{flex-basis:100%;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{padding:50px 0;text-align:center;color:var(--mute)}
-.empty b{display:block;font:700 26px var(--disp);color:var(--ink);margin-bottom:8px}
+.empty b{display:block;font:650 26px/1.15 var(--disp);letter-spacing:-.02em;color:var(--ink);margin-bottom:8px}
 .empty .btns{justify-content:center;margin-top:18px}
 
 /* stats */
@@ -422,9 +430,10 @@ legend{font-size:13px;color:var(--mute);font-weight:500;margin-bottom:8px;paddin
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* hero bull: glow while the model streams in, kept if it cannot load */
-.stage-bull::before{content:"";position:absolute;inset:18% 12% 10%;border-radius:50%;background:radial-gradient(closest-side,light-dark(rgba(8,136,125,.18),rgba(53,224,200,.16)),transparent);opacity:0;transition:opacity .6s var(--ease)}
+.stage-bull::before{content:"";position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;background:var(--line2);-webkit-mask:url(/brand/mark-mono.svg) center/contain no-repeat;mask:url(/brand/mark-mono.svg) center/contain no-repeat;opacity:0;transition:opacity .6s var(--ease)}
 .bull-loading .stage-bull::before,.stage-bull.fallback::before{opacity:1}
-.bull-loading .stage-bull::before{animation:breathe 2.4s ease-in-out infinite}
+.bull-loading .stage-bull::before{animation:mk-breathe 2.4s ease-in-out infinite}
+@keyframes mk-breathe{50%{opacity:.45}}
 @keyframes breathe{50%{transform:scale(1.06);opacity:.6}}
 @media (prefers-reduced-motion:reduce){.bull-loading .stage-bull::before{animation:none}}
 
@@ -508,3 +517,27 @@ main{view-transition-name:page}
 .pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:5px 12px 5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--mute)}
 .pill i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
 .today-mini{display:none!important}
+
+/* ============ phase 5: installable app ============ */
+.netpill{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--warn) 55%,transparent);color:var(--warn);font-size:13px;font-weight:600;flex:none}
+.netpill i,.pill i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 11px;border-radius:999px;border:1px solid var(--line2);font-size:13px;font-weight:600;color:var(--mute);margin-right:8px;vertical-align:1px}
+.pill.ok{color:var(--win);border-color:color-mix(in srgb,var(--win) 45%,transparent)}
+.appstate{margin:6px 0 14px;max-width:70ch;line-height:1.6}
+.howto{display:grid;gap:8px;margin-top:16px}
+.howto details{border:1px solid var(--line);border-radius:14px;padding:0 16px;background:color-mix(in srgb,var(--bg2) 60%,transparent);transition:border-color .2s}
+.howto details[open]{border-color:var(--line2);padding-bottom:14px}
+.howto summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;list-style:none;gap:10px}
+.howto summary::-webkit-details-marker{display:none}
+.howto summary::before{content:"";width:8px;height:8px;border-right:1.8px solid var(--mute);border-bottom:1.8px solid var(--mute);transform:rotate(-45deg);transition:transform .25s var(--ease);flex:none}
+.howto details[open] summary::before{transform:rotate(45deg)}
+.howto ol{margin:2px 0 8px;padding-left:22px;line-height:1.7}
+.howto .hint{margin:6px 0 0}
+.updbar{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 18px;border-radius:999px;background:var(--bg2);border:1px solid var(--line2);box-shadow:0 18px 40px -18px rgba(0,0,0,.6);max-width:calc(100vw - 24px)}
+.updbar span{font-weight:600;font-size:15px}
+.updbar button{min-height:40px;border-radius:999px}
+@media(max-width:900px){.updbar{bottom:calc(92px + env(safe-area-inset-bottom))}}
+/* installed: respect the notch and home indicator, no rubber-band refresh of the whole app */
+.standalone body{overscroll-behavior-y:none}
+.standalone .top{padding-top:max(8px,env(safe-area-inset-top))}
+.standalone .brand span#sync{display:none}

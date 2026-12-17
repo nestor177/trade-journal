@@ -1,0 +1,28 @@
+{
+  "name": "Дневник скальпера",
+  "short_name": "Дневник",
+  "description": "Торговый дневник для скальпинга на открытии Нью-Йорка. Данные хранятся только на этом устройстве.",
+  "lang": "ru",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./#today",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#050708",
+  "theme_color": "#050708",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "brand/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ],
+  "shortcuts": [
+    {"name": "Записать сделку", "short_name": "Сделка", "url": "./#new", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Журнал", "url": "./#journal", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Аналитика", "url": "./#stats", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}
