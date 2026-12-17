@@ -118,6 +118,9 @@ addEventListener('pagehide', () => flushDay?.());
 /* ============ render ============ */
 function render() {
   renderHeader();
+  const nd = raw.filter(t => t.demo).length, db = $('#demoBar');
+  db.hidden = !nd || view === 'stats' || view === 'prefs';
+  if (nd) db.innerHTML = `<b>Демо-данные.</b> В дневнике ${nd} ${plural(nd, 'вымышленная сделка', 'вымышленные сделки', 'вымышленных сделок')}: цифры, окна и выводы считаются и по ним. <a href="#prefs">Удалить в настройках</a>`;
   if (view === 'today') renderToday();
   if (view === 'journal') renderJournal();
   if (view === 'stats') renderStats();
@@ -139,7 +142,7 @@ function renderHeader() {
 
 function kpiHtml(s) {
   const k = [['Чистый P&L', money(s.net), cls(s.net)], ['Сделок', s.n, ''], ['Винрейт', pct(s.win), ''], ['Средний R', rf(s.avgR), cls(s.avgR)],
-    ['Profit factor', s.pf == null ? '—' : s.pf === Infinity ? '∞' : s.pf.toFixed(2), s.pf == null ? '' : s.pf >= 1 ? 'win' : 'loss'],
+    ['Profit factor', s.pf == null ? '—' : s.pf === Infinity ? '∞' : s.pf.toFixed(2).replace('.', ','), s.pf == null ? '' : s.pf >= 1 ? 'win' : 'loss'],
     ['Ожидание / сделка', money(s.exp), cls(s.exp)], ['Ср. прибыль / убыток', s.avgW == null && s.avgL == null ? '—' : `${s.avgW != null ? money(s.avgW, false) : '—'} / ${s.avgL != null ? money(s.avgL, false) : '—'}`, ''], ['Макс. просадка', s.dd ? money(-s.dd) : '$0', s.dd ? 'loss' : '']];
   return k.map(([a, b, c]) => `<div class="kpi"><span>${a}</span><b class="${c}">${b}</b></div>`).join('');
 }
@@ -204,14 +207,14 @@ function renderToday() {
   const last30 = T.filter(t => inPeriod(t, '30')), ok = last30.filter(t => t.full && !t.mistakes.length && !t.breaks.length);
   const disc = last30.length ? ok.length / last30.length : null;
   let cleanDays = 0; { const bad = new Set(T.filter(t => t.mistakes.length || t.breaks.length).map(t => t.date)); for (const d of [...new Set(T.map(t => t.date))].reverse()) { if (bad.has(d)) break; cleanDays++; } }
-  $('#kpis').innerHTML = !loaded ? Array(8).fill(`<div class="kpi"><span>${skel('6em')}</span><b>${skel('4ch')}</b></div>`).join('') : kpiHtml(stats(T)) + `<div class="kpi"><span>По правилам, 30 дней</span><b class="${disc == null ? '' : disc >= .7 ? 'win' : 'loss'}">${pct(disc)}</b></div><div class="kpi"><span>Дней подряд без ошибок</span><b>${cleanDays}</b></div>`;
+  $('#kpis').innerHTML = !loaded ? Array(8).fill(`<div class="kpi"><span>${skel('6em')}</span><b>${skel('4ch')}</b></div>`).join('') : kpiHtml(stats(T)) + `<div class="kpi" title="Доля сделок за 30 дней с полной схемой, без ошибок и без нарушений лимитов"><span>Чистые сделки, 30 дней</span><b class="${disc == null ? '' : disc >= .7 ? 'win' : 'loss'}">${pct(disc)}</b></div><div class="kpi"><span>Дней подряд без ошибок</span><b>${cleanDays}</b></div>`;
   drawEq();
   tickClock();
   renderInsights();
   renderCheck();
   // today's journal
   $('#jtSum').innerHTML = tt.length ? `${tt.length} ${plural(tt.length, 'сделка', 'сделки', 'сделок')} · <b class="${cls(s.net)}">${money(s.net)}</b> · ${rf(s.sumR)} · винрейт ${pct(s.win)}` : '';
-  $('#jtList').innerHTML = !loaded ? '<p class="empty">Загружаю сделки…</p>' : tt.length ? tt.map(rowHtml).join('') : `<div class="empty"><svg class="markmono" viewBox="0 0 64 64" aria-hidden="true"><use href="#mark-mono"/></svg><b>Сегодня сделок пока нет</b>Запиши первую после входа — это 20 секунд.<div class="btns"><button class="primary" data-act="new">+ Записать сделку</button>${T.length ? '' : '<button data-act="demo">Посмотреть на демо-данных</button>'}</div></div>`;
+  $('#jtList').innerHTML = !loaded ? '<p class="empty">Загружаю сделки…</p>' : tt.length ? tt.map(rowHtml).join('') : `<div class="empty"><svg class="markmono" viewBox="0 0 64 64" aria-hidden="true"><use href="#mark-mono"/></svg><b>Сегодня сделок пока нет</b>Запиши первую после входа — это 20 секунд.${T.length ? '' : '<div class="btns"><button data-act="demo">Посмотреть на демо-данных</button></div>'}</div>`;
   bindEmpty();
   // what-if teaser over all trades
   const box = $('#teaseBox'), few = T.length < 5;
@@ -307,9 +310,9 @@ function insights(a) {
   const mg = group(a.filter(t => t.mistakes.length), t => t.mistakes).sort((x, y) => x.s.net - y.s.net);
   if (mg.length) {
     const m = mg[0];
-    if (m.s.net < 0) out.push(['bad', `Самая дорогая ошибка — <b>«${esc(m.k)}»</b>: ${money(m.s.net)} за ${m.s.n} ${plural(m.s.n, 'сделку', 'сделки', 'сделок')}.`]);
+    if (m.s.net < 0) out.push(['bad', `Самая дорогая ошибка за всё время — <b>«${esc(m.k)}»</b>: ${money(m.s.net)} за ${m.s.n} ${plural(m.s.n, 'сделку', 'сделки', 'сделок')}.`]);
     const clean = stats(a.filter(t => !t.mistakes.length)), dirty = stats(a.filter(t => t.mistakes.length));
-    if (clean.n >= 3 && dirty.n >= 3) out.push([clean.exp > dirty.exp ? 'good' : '', `Сделки без ошибок: ${money(clean.exp)} в среднем, с ошибками: ${money(dirty.exp)}.${dirty.net < 0 ? ` Если бы ты пропустил все сделки с ошибками, итог был бы <b>${money(clean.net)}</b> вместо ${money(all.net)}.` : clean.exp > dirty.exp ? ' Ошибочные сделки пока в плюсе, но заметно слабее — это везение, а не система.' : ''}`]);
+    if (clean.n >= 3 && dirty.n >= 3) out.push([clean.exp > dirty.exp && dirty.net < 0 ? 'good' : '', `Сделки без ошибок: ${money(clean.exp)} в среднем, с ошибками: ${money(dirty.exp)}.${dirty.net < 0 ? ` Если бы ты пропустил все сделки с ошибками, итог был бы <b>${money(clean.net)}</b> вместо ${money(all.net)}.` : clean.exp > dirty.exp ? ' Ошибочные сделки пока в плюсе, но заметно слабее — это везение, а не система.' : ''}`]);
   }
   // tilt: trades taken after 2+ losses in a row on the same day
   const after = []; let run = 0, day = '';
@@ -321,7 +324,7 @@ function insights(a) {
   // R management
   if (all.avgW != null && all.avgL != null && all.avgL > 0) {
     const ratio = all.avgW / all.avgL, be = 1 / (1 + ratio);
-    out.push([all.win > be ? 'good' : 'bad', `Средняя прибыль в ${ratio.toFixed(2)} раза ${ratio >= 1 ? 'больше' : 'меньше'} среднего убытка. При таком соотношении безубыточный винрейт — ${pct(be)}, у тебя ${pct(all.win)}.`]);
+    out.push([all.win > be ? 'good' : 'bad', `Средняя прибыль в ${ratio.toFixed(2).replace('.', ',')} раза ${ratio >= 1 ? 'больше' : 'меньше'} среднего убытка. При таком соотношении безубыточный винрейт — ${pct(be)}, у тебя ${pct(all.win)}.`]);
   }
   // weekday
   const wg = group(a, t => WDL[t.wd]).filter(g => g.s.n >= 3).sort((x, y) => x.s.exp - y.s.exp);
@@ -507,12 +510,12 @@ function renderSim(a) {
   const cut = $('#simCut').value === '' ? null : +$('#simCut').value;
   const sim = simulate(a, simOn, cut, S), A = stats(a), B = stats(sim), inSim = new Set(sim);
   if (!a.length) { $('#simOut').innerHTML = '<p class="sub">Нет сделок за выбранный период.</p>'; $('#simEq').innerHTML = ''; return; }
-  const row = (l, x, y, f, better) => { let d = y - x; if (f === pct && Math.round(d * 100) === 0) d = 0; return `<tr><td>${l}</td><td>${f(x)}</td><td><b>${f(y)}</b></td><td class="${d === 0 || !isFinite(d) || better == null ? '' : (better ? d > 0 : d < 0) ? 'win' : 'loss'}">${!isFinite(d) || d === 0 ? '—' : (f === pct ? (d > 0 ? '+' : '−') + Math.abs(Math.round(d * 100)) + ' п.' : f(d))}</td></tr>`; };
-  const pf = v => v == null ? '—' : v === Infinity ? '∞' : v.toFixed(2);
+  const row = (l, x, y, f, better) => { let d = y - x; if (f === pct && Math.round(d * 100) === 0) d = 0; return `<tr><td>${l}</td><td>${f(x)}</td><td><b>${f(y)}</b></td><td class="${d === 0 || !isFinite(d) || better == null ? '' : (better ? d > 0 : d < 0) ? 'win' : 'loss'}">${!isFinite(d) || d === 0 ? '—' : (f === pct ? (d > 0 ? '+' : '−') + Math.abs(Math.round(d * 100)) + ' п.п.' : better === false ? (d < 0 ? 'меньше на ' : 'больше на ') + f(Math.abs(d)) : f(d))}</td></tr>`; };
+  const pf = v => v == null ? '—' : v === Infinity ? '∞' : v.toFixed(2).replace('.', ',');
   const dn = B.net - A.net;
   $('#simOut').innerHTML = `<p class="simhead">${!Object.values(simOn).some(Boolean) && cut == null ? 'Отметь хотя бы одно правило.' : dn > 0 ? `По этим правилам ты заработал бы на <b class="win">${money(dn, false)}</b> больше, пропустив ${a.length - sim.length} ${plural(a.length - sim.length, 'сделку', 'сделки', 'сделок')}.` : dn < 0 ? `Эти правила стоили бы тебе <b class="loss">${money(-dn, false)}</b>: пропущенные сделки были прибыльными.` : 'Результат не изменился бы.'}</p>
     <table class="simt"><tr><th></th><th>Факт</th><th>С правилами</th><th>Разница</th></tr>
-    ${row('Чистый P&L', A.net, B.net, money, true)}${row('Сделок', A.n, B.n, v => String(Math.round(v)).replace('-', '−'), null)}${row('Винрейт', A.win ?? 0, B.win ?? 0, pct, true)}${row('Макс. просадка', A.dd, B.dd, v => money(v, false), false)}${row('Ожидание / сделка', A.exp ?? 0, B.exp ?? 0, money, true)}
+    ${row('Чистый P&L', A.net, B.net, money, true)}${row('Сделок', A.n, B.n, v => String(Math.round(v)).replace('-', '−'), null)}${row('Винрейт', A.win ?? 0, B.win ?? 0, pct, true)}${row('Макс. просадка', A.dd, B.dd, v => v ? '−' + money(v, false) : '$0', false)}${row('Ожидание / сделка', A.exp ?? 0, B.exp ?? 0, money, true)}
     <tr><td>Profit factor</td><td>${pf(A.pf)}</td><td><b>${pf(B.pf)}</b></td><td></td></tr></table>
     <p class="sub">Прикидка: если бы ты пропустил часть сделок, остальные могли пойти иначе.</p>`;
   let c1 = 0, c2 = 0; const v1 = [0], v2 = [0];
@@ -744,7 +747,7 @@ async function addShots(files) {
 }
 $('#f-shot').addEventListener('change', e => { addShots([...e.target.files]); e.target.value = ''; });
 document.addEventListener('paste', e => { if ($('#sheet').hidden) return; const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); addShots(files); } });
-function openLight(src) { const l = $('#lightbox'); l.querySelector('img').src = src; l.hidden = false; }
+function openLight(src) { const l = $('#lightbox'); l.replaceChildren(Object.assign(new Image(), {src, alt: 'Скриншот сделки'})); l.hidden = false; }
 $('#lightbox').onclick = () => $('#lightbox').hidden = true;
 $('#newBtn').onclick = () => openForm();
 addEventListener('keydown', e => {
@@ -759,7 +762,7 @@ function renderPrefs() {
   const ta = $('#p-mistakes'); if (document.activeElement !== ta) ta.value = (S.mistakes || []).join('\n'); ta.disabled = !profileLoaded;
   const tc = $('#p-check'); if (document.activeElement !== tc) tc.value = (S.check?.length ? S.check : DEF_CHECK).join('\n'); tc.disabled = !profileLoaded;
   const demo = raw.filter(t => t.demo).length;
-  $('#demoDel').disabled = !demo; $('#demoMsg').textContent = demo ? `Сейчас демо-сделок: ${demo}` : '';
+  $('#demoDel').disabled = !demo; $('#demoAdd').disabled = !!demo || !profileLoaded; $('#demoMsg').textContent = demo ? `Сейчас демо-сделок: ${demo}` : '';
   $('#expCsv').disabled = $('#expJson').disabled = $('#copyCsv').disabled = !T.length;
   renderBackup();
 }
@@ -966,10 +969,10 @@ async function addDemo() {
       const tk = names[Math.floor(R() * names.length)], base = tick[tk] * (0.95 + R() * .1);
       const mins = Math.floor(Math.pow(R(), 1.8) * 110) + 1 + i * 6;
       const full = R() < .6, late = mins > 60, tilt = losses >= 2;
-      const p = (full ? .58 : .36) - (late ? .14 : 0) - (tilt ? .15 : 0);
+      const p = (full ? .58 : .36) - (late ? .14 : 0) - (tilt ? .3 : 0);
       const win = R() < p, dir = R() < .55 ? 'long' : 'short', s = dir === 'long' ? 1 : -1;
       const rps = +(base * (.0015 + R() * .002)).toFixed(2), qty = Math.max(1, Math.floor(125 / rps));
-      const rmult = win ? .8 + R() * (full ? 2.4 : 1.4) : -(R() < .8 ? 1 : 1.2 + R() * .6);
+      const rmult = win ? .8 + R() * (full && !tilt ? 2.4 : tilt ? .6 : 1.4) : -(R() < .8 ? 1 : 1.2 + R() * .6);
       const entry = +base.toFixed(2), exit = +(entry + s * rmult * rps).toFixed(2), mfe = +(entry + s * (win ? rmult + R() * 1.6 : R() * .9) * rps).toFixed(2), stop = +(entry - s * rps).toFixed(2), target = +(entry + s * 3 * rps).toFixed(2);
       const mistakes = [];
       if (!full && R() < .6) mistakes.push(R() < .5 ? 'Вход без BOS' : 'Ранний вход');
@@ -1040,13 +1043,6 @@ initCoach({
 const aiBusy = on => dispatchEvent(new CustomEvent('tj-ai', {detail: on}));
 if (reduceMotion) document.documentElement.classList.add('reduce');
 // sections are never hidden behind a scroll reveal: the journal is a tool, content must be there at once
-// subtle magnetic pull on secondary buttons (pointer devices only)
-if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion) {
-  $$('.mag').forEach(b => {
-    b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .18}px,${(e.clientY - r.top - r.height / 2) * .3}px)`; });
-    b.addEventListener('pointerleave', () => { b.style.transform = ''; });
-  });
-}
 $('#themeBtn').onclick = () => {
   const root = document.documentElement, next = (root.dataset.theme || 'dark') === 'dark' ? 'light' : 'dark';
   root.classList.add('theming'); root.dataset.theme = next; try { localStorage.setItem('tj-theme', next); } catch {}

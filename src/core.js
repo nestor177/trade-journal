@@ -6,7 +6,7 @@ const nf = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 0, maximumFrac
 const nf0 = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 0});
 const nf2 = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const money = (v, sign = true) => v == null || !isFinite(v) ? '—' : (Math.round(v * 100) === 0 ? '$0' : (v < 0 ? '−' : (sign && v > 0 ? '+' : '')) + '$' + (Math.abs(v) >= 100 ? nf0 : nf2).format(Math.abs(v)));
-const rf = v => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(2) + 'R';
+const rf = v => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(2).replace('.', ',') + 'R';
 const pct = v => v == null || !isFinite(v) ? '—' : Math.round(v * 100) + '%';
 const parseD = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

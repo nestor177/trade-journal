@@ -70,7 +70,7 @@ export function initPWA(c) {
   addEventListener('online', () => { net(); ctx.toast('Сеть снова есть'); });
   addEventListener('offline', () => { net(); ctx.toast('Нет сети. Дневник работает: всё сохраняется на этом устройстве.'); });
   net(); renderApp();
-  $('#appVer').textContent = `Версия от ${__APP_BUILD__}`;
+  $('#appVer').textContent = `Версия от ${new Date(__APP_BUILD__ + 'T12:00').toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'})}`;
 
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (wantReload) location.reload(); });

@@ -2,7 +2,7 @@
    sections that are already rendered, so no number in the journal depends on it. */
 
 export const MODES = {
-  cinematic: {name: 'Кинематографичный', about: '3D-бык, крупные сцены, всё на месте. Как было.'},
+  cinematic: {name: 'Кинематографичный', about: '3D-бык и крупные сцены.'},
   professional: {name: 'Профессиональный', about: 'Плотно и без 3D: журнал первым, всё остальное компактно.'},
   focus: {name: 'Фокус', about: 'Только сессия: правила, план с чек-листом и журнал дня.'}
 };
@@ -17,7 +17,7 @@ export const WIDGETS = [
 const ORDERABLE = WIDGETS.filter(w => !w.child).map(w => w.id);
 
 export const PRESETS = {
-  cinematic: {hero: 'full', order: ['perf', 'disc', 'jt', 'an'], size: {}, hidden: {}},
+  cinematic: {hero: 'full', order: ['disc', 'perf', 'jt', 'an'], size: {}, hidden: {}},
   professional: {hero: 'compact', order: ['jt', 'perf', 'disc', 'an'], size: {perf: 'compact', disc: 'compact', an: 'compact'}, hidden: {}},
   focus: {hero: 'compact', order: ['disc', 'jt', 'perf', 'an'], size: {disc: 'compact', perf: 'compact', an: 'compact'}, hidden: {perf: true, an: true, ins: true}}
 };

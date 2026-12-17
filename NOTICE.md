@@ -3,8 +3,8 @@
 | Материал | Где используется | Источник | Лицензия |
 |---|---|---|---|
 | 3D-модель «Black Bull» | `public/models/bull.glb`, `bull-lite.glb` (сжатые копии) | grab3d.com | CC0 1.0. По сведениям автора, модель сделана с помощью ИИ (Meshy) и доработана в Blender |
-| HDRI «Studio Small 09», 1K | `public/env/studio.hdr` | Poly Haven, polyhaven.com | CC0 1.0 |
-| Шрифты Inter, Space Grotesk, JetBrains Mono | подключаются через пакеты `@fontsource-variable/*` | Google Fonts / Fontsource | SIL Open Font License 1.1 |
+| HDRI «Studio Small 09», 1K, уменьшен до 512×256 | `public/env/studio.hdr` | Poly Haven, polyhaven.com | CC0 1.0 |
+| Шрифты Inter, Inter Tight, JetBrains Mono | подключаются через пакеты `@fontsource-variable/*` | Google Fonts / Fontsource | SIL Open Font License 1.1 |
 | three.js | 3D-сцена | threejs.org | MIT |
 | meshoptimizer (декодер в three.js) | распаковка сжатой модели | github.com/zeux/meshoptimizer | MIT |
 

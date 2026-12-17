@@ -23,7 +23,7 @@ function renderFacts() {
       <div><dt>Итог</dt><dd class="${s.net >= 0 ? 'win-t' : 'loss'}">${money(s.net)}</dd></div>
       <div><dt>Винрейт</dt><dd>${pct(s.win)}</dd></div>
       <div><dt>Средний R</dt><dd>${s.avgR == null ? '—' : rf(s.avgR)}</dd></div>
-      <div><dt>Profit factor</dt><dd>${s.pf == null ? '—' : s.pf === Infinity ? '∞' : s.pf.toFixed(2)}</dd></div>
+      <div><dt>Profit factor</dt><dd>${s.pf == null ? '—' : s.pf === Infinity ? '∞' : s.pf.toFixed(2).replace('.', ',')}</dd></div>
       <div><dt>Макс. просадка</dt><dd>${money(-s.dd)}</dd></div>
       <div><dt>Нарушения лимитов</dt><dd>${breaks}</dd></div>
       <div><dt>Дороже всего обходится</dt><dd>${topMistake ? `${esc(topMistake.k)} <span class="sub">${money(topMistake.net)}</span>` : '—'}</dd></div>
